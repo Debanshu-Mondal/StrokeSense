@@ -46,14 +46,14 @@ The following metrics were measured on the held-out test pairs using the validat
 
 The confusion matrix and ROC curve are intended to be displayed below. Add the two image files to the repository at the paths shown:
 
-- `docs/images/confusion_matrix.jpg`
-- `docs/images/roc_curve.jpg`
+- `docs/images/confusion_matrix.svg`
+- `docs/images/roc_curve.svg`
 
 Once those image files are committed, the Markdown image embeds below will render automatically.
 
-![StrokeSense confusion matrix](docs/images/confusion_matrix.jpg)
+![StrokeSense confusion matrix](docs/images/confusion_matrix.svg)
 
-![StrokeSense ROC curve](docs/images/roc_curve.jpg)
+![StrokeSense ROC curve](docs/images/roc_curve.svg)
 
 ## Metric interpretation
 
