@@ -44,12 +44,7 @@ The following metrics were measured on the held-out test pairs using the validat
 
 ### Evaluation visualisations
 
-The confusion matrix and ROC curve are intended to be displayed below. Add the two image files to the repository at the paths shown:
-
-- `docs/images/confusion_matrix.svg`
-- `docs/images/roc_curve.svg`
-
-Once those image files are committed, the Markdown image embeds below will render automatically.
+The confusion matrix and ROC curve below summarize the model's held-out test performance.
 
 ![StrokeSense confusion matrix](docs/images/confusion_matrix.svg)
 
