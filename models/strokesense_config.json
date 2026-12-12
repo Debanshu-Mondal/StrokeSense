@@ -1,0 +1,23 @@
+{
+    "project": "StrokeSense",
+    "architecture": "Siamese CNN",
+    "input_channels": 1,
+    "input_height": 155,
+    "input_width": 220,
+    "embedding_dimension": 128,
+    "distance_metric": "Euclidean",
+    "loss_function": "Contrastive Loss",
+    "contrastive_margin": 1.0,
+    "normalization": "L2",
+    "verification_threshold": 0.41840770840644836,
+    "decision_rule": "Accept if distance <= threshold",
+    "preprocessing": {
+        "grayscale": true,
+        "gaussian_blur": [3, 3],
+        "otsu_thresholding": true,
+        "crop_margin": 8,
+        "aspect_ratio_preserved": true,
+        "padding": "White",
+        "pixel_range": [0, 1]
+    }
+}
