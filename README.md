@@ -6,7 +6,7 @@ StrokeSense compares two signature images and predicts whether they are a matchi
 
 ## Model overview
 
-- **Architecture:** Siamese CNN with shared encoder weights
+- **Architecture:** Siamese CNN with shared encoder weights.
 - **Input:** 1-channel grayscale image, 155 × 220 pixels
 - **Embedding:** 128-dimensional, L2-normalized
 - **Distance metric:** Euclidean distance
@@ -88,3 +88,186 @@ The trained PyTorch checkpoint files are distributed separately because of GitHu
 ## Disclaimer
 
 StrokeSense is an academic / experimental project. It should not be used as the sole basis for legal, financial, identity, or other high-impact decisions.
+
+
+StrokeSense V2 — AI-Powered Signature Verification
+
+Overview
+
+StrokeSense V2 is an improved version of the AI-powered signature verification system. It uses a Siamese Convolutional Neural Network (CNN) to compare two handwritten signatures and determine whether they are likely to belong to the same writer.
+
+Unlike conventional image classification approaches, StrokeSense learns a compact feature representation (embedding) for each signature and compares the embeddings using Euclidean distance.
+
+V2 focuses on improving feature extraction, image consistency, training stability, and evaluation reliability.
+
+What's New in V2?
+
+- Siamese CNN architecture: Uses two branches sharing the same CNN encoder to learn signature similarity.
+- 128-dimensional embeddings: Converts each signature into a normalized feature vector.
+- Improved image preprocessing: Applies grayscale conversion, Gaussian blur, inverted Otsu thresholding, bounding-box cropping, and aspect-ratio-preserving resizing.
+- Combined datasets: Uses CEDAR and GPDS signature datasets.
+- Writer-independent evaluation: Separates writers across training, validation, and testing to reduce identity leakage.
+- Contrastive loss: Trains the model to bring matching signatures closer and push non-matching signatures apart.
+- Training improvements: Uses AdamW, learning-rate scheduling, gradient clipping, and early stopping.
+- GPU acceleration: Supports distributed training across multiple GPUs using PyTorch DistributedDataParallel.
+
+Datasets
+
+StrokeSense V2 uses two signature datasets:
+
+Dataset| Images| Description
+CEDAR| 2,640| 55 writers, with 24 genuine and 24 forged signatures per writer
+GPDS| 8,100| Genuine and forged signatures with writer information
+Total| 10,740| Combined image inventory
+
+Dataset Preparation
+
+Both datasets are organized into a common structure using image paths, writer IDs, and genuine/forged labels.
+
+The original GPDS partitions were audited for writer overlap. To support a more reliable evaluation, the combined data was organized using writer-aware partitioning.
+
+Image Preprocessing
+
+Every signature image passes through the following preprocessing pipeline:
+
+1. Grayscale Conversion — Converts images into a single channel, removing unnecessary color information.
+2. Gaussian Blur (3×3) — Reduces small image noise and scanning artifacts.
+3. Inverted Otsu Thresholding — Separates dark signature strokes from the light background.
+4. Bounding-Box Cropping — Removes excessive whitespace surrounding the signature.
+5. Margin Addition — Retains an 8-pixel margin around the cropped signature.
+6. Aspect-Ratio-Preserving Resize — Resizes the signature without distorting its original proportions.
+7. Canvas Standardization — Places the signature on a white 155 × 220 pixel canvas.
+8. Normalization — Converts pixel values from the 0–255 range to the 0–1 range before model input.
+
+Preprocessed images are cached in "uint8" format to reduce memory consumption.
+
+Model Architecture
+
+The V2 architecture consists of a shared CNN encoder followed by an embedding projection head.
+
+CNN Encoder
+
+The encoder contains four convolutional blocks:
+
+Block| Input Channels| Output Channels
+1| 1| 32
+2| 32| 64
+3| 64| 128
+4| 128| 256
+
+Each block contains:
+
+- Convolutional layer
+- Batch Normalization
+- ReLU activation
+- Max Pooling
+
+Embedding Network
+
+After convolutional feature extraction:
+
+- Adaptive Average Pooling produces a 4 × 6 feature map.
+- A fully connected layer projects features to 512 dimensions.
+- ReLU and Dropout are applied.
+- A final fully connected layer generates a 128-dimensional embedding.
+- L2 normalization is applied to the embedding.
+
+Similarity Measurement
+
+The two embeddings are compared using Euclidean distance:
+
+[
+D(x_1,x_2)=|f(x_1)-f(x_2)|_2
+]
+
+A smaller distance indicates greater similarity between the signatures.
+
+Training Methodology
+
+V2 uses Contrastive Loss to train the Siamese network.
+
+- Positive pairs have a label of "1" and represent genuine signatures from the same writer.
+- Negative pairs have a label of "0" and represent non-matching comparisons.
+
+The training objective encourages positive pairs to have smaller embedding distances and negative pairs to be separated by a margin.
+
+Training Configuration
+
+Parameter| Configuration
+Framework| PyTorch
+Optimizer| AdamW
+Learning Rate| 0.00001
+Weight Decay| 0.00001
+Contrastive Margin| 1.0
+Embedding Dimension| 128
+Input Size| 155 × 220
+Precision| FP32
+Gradient Clipping| 1.0
+Learning Rate Scheduler| ReduceLROnPlateau
+Early Stopping| Enabled
+Multi-GPU Training| DistributedDataParallel
+
+Evaluation
+
+The model is evaluated using a writer-independent protocol, ensuring that writers in the evaluation partitions are not present in the training partition.
+
+Evaluation metrics include:
+
+- Accuracy
+- Precision
+- Recall
+- F1-Score
+- ROC-AUC
+- Equal Error Rate (EER)
+- False Acceptance Rate (FAR)
+- False Rejection Rate (FRR)
+- Confusion Matrix
+
+Important: The decision threshold is selected using validation data and should not be optimized using the final test set.
+
+V2 Benchmark Results
+
+The following are the recorded V2 results on the writer-independent benchmark:
+
+Metric| Validation| Test
+Accuracy| 88.86%| 87.48%
+ROC-AUC| 94.19%| 94.26%
+FAR| 13.03%| 19.90%
+FRR| 9.26%| 5.13%
+
+These results are specific to the recorded writer-independent evaluation protocol and should not be compared directly with results from earlier splits.
+
+Technologies Used
+
+- Python
+- PyTorch
+- NumPy
+- Pandas
+- OpenCV
+- Pillow
+- Scikit-learn
+- Matplotlib
+- CUDA
+- NVIDIA NCCL
+- Kaggle Notebooks
+
+Project Status
+
+Version: 2.0
+
+Status: Baseline training and writer-independent evaluation completed.
+
+V2 establishes the current baseline for further experimentation. Future versions will investigate alternative feature-extraction methods and additional learning strategies to improve signature verification performance.
+
+Future Improvements
+
+- Attention-based feature extraction.
+- Handwritten text recognition (HTR) pretraining.
+- Improved hard-negative sampling.
+- Threshold calibration and robustness testing.
+- Model optimization for deployment.
+- API-based signature verification.
+
+---
+
+StrokeSense — Learning the identity behind every signature.
