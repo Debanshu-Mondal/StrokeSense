@@ -1,531 +1,135 @@
-
 import streamlit as st
-import tempfile
-import os
+import pandas as pd
+from PIL import Image
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from datetime import datetime, timezone
+from io import BytesIO
+import hashlib
 
-from src.verification import SignatureVerifier
+st.set_page_config(page_title='StrokeSense | Signature verification', page_icon='SS', layout='wide')
+st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+:root{--strokesense-font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+html,body,.stApp,[data-testid="stSidebar"],h1,h2,h3,h4,h5,h6,p,label,button,input,textarea,select,[data-testid="stMarkdownContainer"],[data-testid="stMetricValue"],[data-testid="stMetricLabel"]{font-family:var(--strokesense-font)}
+h1,h2,h3,h4{font-weight:600;letter-spacing:-0.035em}
+p,label,button{letter-spacing:-0.01em}
 
-
-# ---------------- PAGE CONFIG ----------------
-
-st.set_page_config(
-    page_title="StrokeSense — Signature Intelligence",
-    page_icon="✍️",
-    layout="wide",
-    initial_sidebar_state="collapsed"
-)
-
-
-# ---------------- PROFESSIONAL STYLING ----------------
-
-st.markdown("""
-<style>
-
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
-
-* {
-    font-family: 'DM Sans', sans-serif;
-}
-
-#MainMenu, footer, header {
-    visibility: hidden;
-}
-
-[data-testid="stSidebar"] {
-    display: none;
-}
-
-[data-testid="collapsedControl"] {
-    display: none;
-}
-
-.stApp {
-    background: #090d18;
-    color: #eef2ff;
-}
-
-.block-container {
-    max-width: 1120px;
-    padding-top: 1.5rem;
-    padding-bottom: 3rem;
-}
-
-/* Top navigation */
-
-.navbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 0 22px 0;
-    border-bottom: 1px solid #202a40;
-    margin-bottom: 42px;
-}
-
-.brand {
-    color: #ffffff;
-    font-size: 23px;
-    font-weight: 800;
-    letter-spacing: -0.8px;
-}
-
-.brand span {
-    color: #9b8cff;
-}
-
-.nav-label {
-    color: #8c9ab5;
-    font-size: 13px;
-}
-
-/* Hero */
-
-.hero {
-    text-align: center;
-    margin-bottom: 42px;
-}
-
-.eyebrow {
-    display: inline-block;
-    padding: 7px 13px;
-    border: 1px solid #37305e;
-    background: #17142d;
-    border-radius: 30px;
-    color: #b5a7ff;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.7px;
-    margin-bottom: 18px;
-}
-
-.hero h1 {
-    font-size: 43px;
-    font-weight: 800;
-    letter-spacing: -1.8px;
-    color: #f8faff;
-    margin-bottom: 12px;
-}
-
-.hero p {
-    font-size: 15px;
-    color: #929db5;
-    max-width: 620px;
-    margin: auto;
-    line-height: 1.8;
-}
-
-/* Section headings */
-
-.section-heading {
-    font-size: 17px;
-    color: #f1f4fc;
-    font-weight: 700;
-    margin-bottom: 7px;
-}
-
-.section-subtitle {
-    color: #8793ab;
-    font-size: 13px;
-    margin-bottom: 20px;
-}
-
-/* Upload cards */
-
-.upload-card {
-    background: linear-gradient(145deg, #141d30, #101729);
-    border: 1px solid #293751;
-    border-radius: 16px;
-    padding: 20px;
-    min-height: 118px;
-    margin-bottom: 12px;
-}
-
-.upload-title {
-    color: #f3f5fc;
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 7px;
-}
-
-.upload-description {
-    color: #8c9ab5;
-    font-size: 12px;
-}
-
-/* File uploader */
-
-[data-testid="stFileUploader"] {
-    background: #101729;
-    border: 1px dashed #384968;
-    border-radius: 13px;
-    padding: 10px;
-}
-
-[data-testid="stFileUploader"]:hover {
-    border-color: #8b78f5;
-}
-
-[data-testid="stFileUploaderDropzone"] {
-    background: transparent;
-}
-
-/* Image preview */
-
-[data-testid="stImage"] {
-    border-radius: 13px;
-    overflow: hidden;
-}
-
-/* Verify button */
-
-div.stButton > button {
-    background: linear-gradient(100deg, #7857ed, #625cf2);
-    color: #ffffff;
-    border: 1px solid transparent;
-    border-radius: 11px;
-    height: 53px;
-    font-size: 15px;
-    font-weight: 700;
-    transition: 0.2s ease;
-}
-
-div.stButton > button:hover {
-    background: linear-gradient(100deg, #8c70ff, #7770ff);
-    border: 1px solid #a89aff;
-    color: white;
-}
-
-/* Result card */
-
-.result-card {
-    background: linear-gradient(145deg, #151e32, #101729);
-    border: 1px solid #34415d;
-    border-radius: 18px;
-    padding: 32px 20px;
-    text-align: center;
-    margin-top: 16px;
-}
-
-.result-match {
-    color: #48dfaa;
-    font-size: 32px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-}
-
-.result-nonmatch {
-    color: #ff7c91;
-    font-size: 32px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-}
-
-.result-description {
-    color: #a6b1c8;
-    font-size: 13px;
-    margin-top: 9px;
-}
-
-/* Metrics */
-
-[data-testid="stMetric"] {
-    background: #121b2d;
-    border: 1px solid #293751;
-    border-radius: 13px;
-    padding: 17px;
-}
-
-[data-testid="stMetricLabel"] {
-    color: #94a3bd;
-}
-
-[data-testid="stMetricValue"] {
-    color: #f4f6ff;
-}
-
-/* Information */
-
-.note {
-    background: #111c30;
-    border: 1px solid #263c5c;
-    border-radius: 11px;
-    padding: 15px;
-    color: #a9bad8;
-    font-size: 12px;
-    line-height: 1.7;
-    margin-top: 18px;
-}
-
-/* Footer */
-
-.footer {
-    text-align: center;
-    color: #68758f;
-    font-size: 12px;
-    padding-top: 25px;
-    margin-top: 50px;
-    border-top: 1px solid #202a40;
-}
-
-.footer strong {
-    color: #a5b0c8;
-}
-
-hr {
-    border-color: #202a40;
-}
-
-</style>
-""", unsafe_allow_html=True)
-
-
-# ---------------- LOAD MODEL ----------------
-
+.block-container{max-width:1180px;padding-top:3rem;padding-bottom:2rem}
+[data-testid="stSidebar"]{border-right:1px solid #e1e5eb;background:#f4f6f9}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2{font-size:23px;letter-spacing:-1px}
+[data-testid="stMetric"]{background:white;border:1px solid #e1e5eb;padding:16px;border-radius:8px}
+[data-testid="stMetricValue"]{font-size:25px}
+div[data-testid="stVerticalBlockBorderWrapper"]{border-radius:10px;border-color:#dce2e9;background:white}
+[data-testid="stFileUploaderDropzone"]{background:#f7f9fc;border:1px dashed #b8c3d2;border-radius:7px}
+.pagehead{border-bottom:1px solid #e0e5ec;padding-bottom:20px;margin-bottom:22px}
+.pagehead h1{font-size:30px;letter-spacing:-0.9px;font-weight:600;margin:6px 0;color:#17283e;padding:0}
+.pagehead p{color:#59677a;font-size:14px;margin:0}
+.crumb{font-size:12px;color:#65758b;font-weight:500}
+.brand{font-size:22px;font-weight:600;letter-spacing:-0.7px;color:#17283e;margin-bottom:4px}
+.brand span{display:inline-block;background:#233e62;color:white;font-size:13px;letter-spacing:0;padding:8px;border-radius:7px;margin-right:9px}
+.stButton button[kind="primary"]{min-height:44px;font-weight:600;border-radius:7px}
+[data-testid="stImage"] img{max-height:250px;object-fit:contain;background:white}
+.empty-preview{height:140px;display:flex;align-items:center;justify-content:center;flex-direction:column;border:1px solid #e6eaf0;border-radius:6px;background:repeating-linear-gradient(0deg,#fff,#fff 27px,#edf0f4 28px,#fff 29px);color:#65758b;font-size:13px;margin:8px 0}
+.empty-preview span{font-size:11px;color:#8793a3;margin-top:5px}
+</style>""",unsafe_allow_html=True)
 @st.cache_resource
 def load_verifier():
+    from src.verification import SignatureVerifier
     return SignatureVerifier()
 
+def decode(upload):
+    if upload.size > 10*1024*1024: raise ValueError('Image exceeds 10 MB.')
+    with Image.open(BytesIO(upload.getvalue())) as im:
+        if im.width*im.height > 20_000_000: raise ValueError('Image dimensions are too large.')
+        im.load()
+        rgba=im.convert('RGBA'); bg=Image.new('RGBA',rgba.size,'white'); bg.alpha_composite(rgba)
+        return bg.convert('RGB')
 
-try:
-    verifier = load_verifier()
-except Exception as error:
-    st.error(f"Unable to initialize verification service: {error}")
-    st.stop()
+for k,v in [('history',[]),('result',None),('upload_version',0)]:
+    if k not in st.session_state: st.session_state[k]=v
+with st.sidebar:
+    st.markdown('<div class="brand"><span>SS</span>StrokeSense</div>',unsafe_allow_html=True)
+    st.caption('Signature verification workspace')
+    st.divider()
+    page=st.radio('Workspace',['Verification','History','Model analytics','About'],label_visibility='collapsed')
+    st.divider()
+    try:
+        verifier=load_verifier(); st.success('Model ready'); st.caption(f'Device: {verifier.device}')
+    except Exception as exc:
+        verifier=None; st.warning('Model unavailable'); st.caption(str(exc))
+    st.caption(f'{len(st.session_state.history)} comparisons in this session')
+    st.caption('Research prototype · Human review required')
 
-
-# ---------------- TOP NAVIGATION ----------------
-
-st.markdown("""
-<div class="navbar">
-    <div class="brand">Stroke<span>Sense.</span></div>
-    <div class="nav-label">AI-Powered Signature Verification</div>
-</div>
-""", unsafe_allow_html=True)
-
-
-# ---------------- HERO ----------------
-
-
-# ---------------- HERO ----------------
-
-st.html("""
-<div class="hero">
-    <div class="eyebrow">✦ INTELLIGENT DOCUMENT SECURITY</div>
-    <h1>Signature Verification,<br>Reimagined.</h1>
-    <p>
-        Compare handwritten signatures with intelligent
-        pattern analysis. Upload two signatures and let
-        our AI-powered engine evaluate their similarity.
-    </p>
-</div>
-""")
-
-
-
-# ---------------- UPLOAD SECTION ----------------
-
-st.markdown("""
-<div class="section-heading">Compare signatures</div>
-<div class="section-subtitle">
-    Upload a reference signature and the signature you want to verify.
-</div>
-""", unsafe_allow_html=True)
-
-
-col1, col2 = st.columns(2, gap="large")
-
-with col1:
-
-    st.markdown("""
-    <div class="upload-card">
-        <div class="upload-title">01 &nbsp; Reference signature</div>
-        <div class="upload-description">
-            Select the original signature for comparison.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    reference_file = st.file_uploader(
-        "Reference signature",
-        type=["png", "jpg", "jpeg"],
-        key="reference",
-        label_visibility="collapsed"
-    )
-
-
-with col2:
-
-    st.markdown("""
-    <div class="upload-card">
-        <div class="upload-title">02 &nbsp; Signature to verify</div>
-        <div class="upload-description">
-            Select the signature submitted for verification.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    submitted_file = st.file_uploader(
-        "Signature to verify",
-        type=["png", "jpg", "jpeg"],
-        key="submitted",
-        label_visibility="collapsed"
-    )
-
-
-# ---------------- PREVIEW ----------------
-
-if reference_file or submitted_file:
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="section-heading">Uploaded images</div>
-    <div class="section-subtitle">
-        Review both images before starting the comparison.
-    </div>
-    """, unsafe_allow_html=True)
-
-    preview1, preview2 = st.columns(2, gap="large")
-
-    with preview1:
-        if reference_file:
-            st.image(
-                reference_file,
-                caption="Reference signature",
-                use_container_width=True
-            )
-
-    with preview2:
-        if submitted_file:
-            st.image(
-                submitted_file,
-                caption="Submitted signature",
-                use_container_width=True
-            )
-
-
-# ---------------- VERIFICATION ----------------
-
-st.markdown("<br>", unsafe_allow_html=True)
-
-if st.button(
-    "✦   Analyze signature similarity",
-    use_container_width=True
-):
-
-    if not reference_file or not submitted_file:
-
-        st.warning("Please upload both signature images to continue.")
-
-    else:
-
-        reference_path = None
-        submitted_path = None
-
+if page=='Verification':
+    st.markdown('<div class="pagehead"><div class="crumb">Workspace / Verification</div><h1>Signature verification</h1><p>Compare a reference signature with a questioned signature.</p></div>',unsafe_allow_html=True)
+    st.markdown('#### New comparison')
+    st.caption('Upload two clear images of handwritten signatures. Use a known reference sample for comparison.')
+    files=[]; images=[]
+    for col,label,key in zip(st.columns(2),['Reference signature','Questioned signature'],['ref','query']):
+        with col:
+            with st.container(border=True):
+                st.markdown('**'+label+'**'); st.caption('PNG or JPEG · up to 10 MB')
+                f=st.file_uploader(label,type=['png','jpg','jpeg'],key=f'{key}_{st.session_state.upload_version}',label_visibility='collapsed'); files.append(f)
+                im=None
+                if f:
+                    try: im=decode(f); st.image(im,use_container_width=True)
+                    except Exception as exc: st.error(str(exc))
+                else: st.markdown('<div class="empty-preview">No signature uploaded<span>Image preview</span></div>',unsafe_allow_html=True)
+                images.append(im)
+    ready=all(im is not None for im in images)
+    fingerprint=tuple(hashlib.sha256(f.getvalue()).hexdigest() for f in files) if ready else None
+    if st.session_state.result and st.session_state.result['fingerprint']!=fingerprint: st.session_state.result=None
+    preview=st.checkbox('Show model preprocessing preview',value=False)
+    run,reset=st.columns([4,1])
+    if reset.button('Reset',use_container_width=True):
+        st.session_state.upload_version+=1; st.session_state.result=None; st.rerun()
+    if run.button('Compare signatures',type='primary',use_container_width=True,disabled=not ready or verifier is None):
+        st.session_state.result=None
         try:
-
-            with tempfile.NamedTemporaryFile(
-                delete=False,
-                suffix=".png"
-            ) as temp:
-
-                temp.write(reference_file.getvalue())
-                reference_path = temp.name
-
-            with tempfile.NamedTemporaryFile(
-                delete=False,
-                suffix=".png"
-            ) as temp:
-
-                temp.write(submitted_file.getvalue())
-                submitted_path = temp.name
-
-            with st.spinner("Analyzing signature patterns..."):
-
-                result = verifier.verify(
-                    reference_path,
-                    submitted_path
-                )
-
-            st.markdown("<br>", unsafe_allow_html=True)
-
-            st.markdown("""
-            <div class="section-heading">Analysis result</div>
-            <div class="section-subtitle">
-                Signature similarity assessment completed.
-            </div>
-            """, unsafe_allow_html=True)
-
-            if result["is_match"]:
-
-                st.markdown("""
-                <div class="result-card">
-                    <div class="result-match">✓ &nbsp; MATCH</div>
-                    <div class="result-description">
-                        The submitted signature is sufficiently similar
-                        to the reference signature.
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-
-            else:
-
-                st.markdown("""
-                <div class="result-card">
-                    <div class="result-nonmatch">✕ &nbsp; NON-MATCH</div>
-                    <div class="result-description">
-                        The submitted signature is not sufficiently similar
-                        to the reference signature.
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-
-            st.markdown("<br>", unsafe_allow_html=True)
-
-            metric1, metric2, metric3 = st.columns(3)
-
-            metric1.metric(
-                "Similarity distance",
-                f"{result['distance']:.4f}"
-            )
-
-            metric2.metric(
-                "Decision threshold",
-                f"{result['threshold']:.4f}"
-            )
-
-            metric3.metric(
-                "Assessment",
-                result["result"]
-            )
-
-            st.markdown("""
-            <div class="note">
-                <strong>How to interpret this result</strong><br>
-                A lower Euclidean distance indicates more similar
-                signature embeddings. A distance at or below the
-                configured threshold is classified as a match.
-                This automated assessment does not independently
-                establish signature authenticity.
-            </div>
-            """, unsafe_allow_html=True)
-
-        except Exception as error:
-
-            st.error(f"Analysis failed: {error}")
-
-        finally:
-
-            for path in [reference_path, submitted_path]:
-
-                if path and os.path.exists(path):
-                    os.remove(path)
-
-
-# ---------------- FOOTER ----------------
-
-st.markdown("""
-<div class="footer">
-    <strong>StrokeSense.</strong><br>
-    Intelligent Signature Analysis
-</div>
-""", unsafe_allow_html=True)
+            with st.spinner('Extracting signature embeddings…'), TemporaryDirectory() as tmp:
+                paths=[str(Path(tmp)/f'{i}.png') for i in range(2)]
+                for im,p in zip(images,paths): im.save(p)
+                result=verifier.verify(*paths)
+                row={'Time (UTC)':datetime.now(timezone.utc).isoformat(timespec='seconds'),'Reference':files[0].name,'Questioned':files[1].name,'Distance':float(result['distance']),'Threshold':float(result['threshold']),'Assessment':'Match' if result['is_match'] else 'Non-match'}
+                st.session_state.history.append(row)
+                st.session_state.result={'fingerprint':fingerprint,'row':row,'match':bool(result['is_match'])}
+        except Exception as exc: st.error(f'Analysis failed: {exc}')
+    if preview and ready:
+        with st.expander('Preprocessed model inputs'):
+            try:
+                from src.preprocessing import preprocess_signature
+                with TemporaryDirectory() as tmp:
+                    for i,col in enumerate(st.columns(2)):
+                        p=str(Path(tmp)/f'{i}.png'); images[i].save(p)
+                        arr=preprocess_signature(p).detach().cpu().squeeze().numpy(); col.image(arr,clamp=True,caption=['Reference','Questioned'][i],use_container_width=True)
+            except Exception as exc: st.warning(f'Preview unavailable: {exc}')
+    st.markdown('#### Verification result')
+    result=st.session_state.result
+    if result:
+        row=result['row']; (st.success if result['match'] else st.warning)('Model assessment: '+row['Assessment'])
+        a,b,c=st.columns(3); a.metric('Euclidean distance',f"{row['Distance']:.4f}"); b.metric('Decision threshold',f"{row['Threshold']:.4f}"); c.metric('Threshold − distance',f"{row['Threshold']-row['Distance']:.4f}")
+        st.caption('Lower distance indicates greater embedding similarity. This is not an authenticity probability.')
+        st.download_button('Export comparison (CSV)',pd.DataFrame([row]).to_csv(index=False),'comparison.csv','text/csv')
+    else:
+        with st.container(border=True):
+            st.markdown('**No comparison yet**')
+            st.caption('Upload both signatures and select Compare signatures to view the model assessment and distance.')
+elif page=='History':
+    st.title('Verification history'); st.caption('Session-only records. Signature images are not included in history.')
+    if st.session_state.history:
+        df=pd.DataFrame(st.session_state.history[::-1]); st.dataframe(df,use_container_width=True,hide_index=True)
+        st.download_button('Export history',df.to_csv(index=False),'history.csv','text/csv')
+        if st.button('Clear session history'): st.session_state.history=[]; st.rerun()
+    else: st.info('No comparisons yet.')
+elif page=='Model analytics':
+    st.title('Model analytics'); st.caption('Published original benchmark — not live accuracy or V2 results.')
+    for col,(name,value) in zip(st.columns(4),[('Accuracy','89.81%'),('Precision','87.89%'),('Recall','92.36%'),('ROC-AUC','0.9655')]): col.metric(name,value)
+    st.subheader('Confusion matrix · original benchmark'); st.dataframe(pd.DataFrame([[377,55],[33,399]],index=['Actual non-match','Actual match'],columns=['Predicted non-match','Predicted match']),use_container_width=True)
+    st.warning('Original benchmark FAR: 12.73%; FRR: 7.64%. 864 generated pairs from 9 held-out writers; pairs are not independent.')
+    st.subheader('V2 published test benchmark'); st.write('Accuracy 87.48% · ROC-AUC 94.26% · FAR 19.90% · FRR 5.13%')
+    st.caption('These benchmarks use different evaluation protocols. The loaded checkpoint version is not independently identified by this UI.')
+else:
+    st.title('About StrokeSense'); st.write('Two signature images → shared CNN encoder → normalized embeddings → Euclidean distance → threshold-based assessment.')
+    st.markdown('[Project repository](https://github.com/Debanshu-Mondal/StrokeSense)')
+st.divider(); st.caption('StrokeSense · Experimental research software. Never use as the sole basis for legal, financial or identity decisions.')
